@@ -168,6 +168,7 @@
 
   const giftVideo = document.getElementById("gift-video");
   const videoUnmuteBtn = document.getElementById("video-unmute-btn");
+  const videoErrorNote = document.getElementById("video-error-note");
   const giftActions = document.getElementById("gift-actions");
   const replayVideoBtn = document.getElementById("replay-video-btn");
   const continueTreeBtn = document.getElementById("continue-tree-btn");
@@ -197,6 +198,14 @@
   const wheelResult = document.getElementById("wheel-result");
   const wheelResultTitle = document.getElementById("wheel-result-title");
   const wheelResultText = document.getElementById("wheel-result-text");
+
+  const wheelModal = document.getElementById("wheel-modal");
+  const wheelModalBackdrop = document.getElementById("wheel-modal-backdrop");
+  const wheelModalTag = document.getElementById("wheel-modal-tag");
+  const wheelModalTitle = document.getElementById("wheel-modal-title");
+  const wheelModalMessage = document.getElementById("wheel-modal-message");
+  const wheelModalRetryBtn = document.getElementById("wheel-modal-retry-btn");
+  const wheelModalCloseBtn = document.getElementById("wheel-modal-close-btn");
 
   // =========================================================
   // Page Navigation
@@ -376,7 +385,7 @@
     }
   });
 
-  wishForm.addEventListener("submit", async (event) => {
+  wishForm.addEventListener("submit", (event) => {
     event.preventDefault();
     if (getCooldownRemainingSec() > 0) return;
 
@@ -390,8 +399,6 @@
     }
 
     formError.hidden = true;
-    submitBtn.disabled = true;
-    submitLabel.textContent = "กำลังฝากคำอวยพร...";
 
     const newWish = {
       mode: currentMode,
@@ -408,22 +415,26 @@
     startCooldown();
     saveState();
 
-    // Sync to Supabase in background (without exposing wishes publicly)
-    await saveWishToSupabase(newWish);
-    await refreshCountsFromDatabase();
-
     // Reset form inputs
     wishForm.reset();
     charCount.textContent = "0 / 280";
 
-    // Proceed to Page 2: Random Gift Video
-    startRandomGiftVideo();
+    // Switch to Page 2 and trigger video IMMEDIATELY within the user click gesture
+    // (doing this before any `await` allows browsers to autoplay cleanly!)
     showPage("gift");
+    startRandomGiftVideo();
+
+    // Sync to Supabase in the background (non-blocking)
+    saveWishToSupabase(newWish)
+      .then(() => refreshCountsFromDatabase())
+      .catch((err) => console.warn("Background sync warning:", err));
   });
 
   // =========================================================
-  // Random Gift Video Logic (Page 2)
+  // Random Gift Video Logic (Page 2) — Immediate Autoplay
   // =========================================================
+  let videoRetryCount = 0;
+
   function pickRandomVideoIndex() {
     if (GIFT_VIDEOS.length <= 1) return 0;
     let idx = Math.floor(Math.random() * GIFT_VIDEOS.length);
@@ -435,30 +446,67 @@
     return idx;
   }
 
-  function startRandomGiftVideo() {
-    const idx = pickRandomVideoIndex();
-    giftActions.hidden = true;
-    videoUnmuteBtn.hidden = true;
-    giftVideo.src = GIFT_VIDEOS[idx];
-    giftVideo.currentTime = 0;
-    giftVideo.load();
-
+  function attemptAutoplay() {
+    // Stage 1: Try playing WITH sound (works directly from submit click gesture)
+    giftVideo.muted = false;
     const playPromise = giftVideo.play();
-    if (playPromise && typeof playPromise.catch === "function") {
-      playPromise.catch(() => {
-        // Browser blocked unmuted autoplay -> show friendly tap-to-play button
-        videoUnmuteBtn.hidden = false;
-      });
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise
+        .then(() => {
+          videoUnmuteBtn.hidden = true;
+        })
+        .catch(() => {
+          // Stage 2: Strict autoplay policy blocked sound -> play muted immediately & show Unmute pill
+          giftVideo.muted = true;
+          videoUnmuteBtn.hidden = false;
+          giftVideo.play().catch(() => {});
+        });
     }
   }
 
+  function startRandomGiftVideo() {
+    videoRetryCount = 0;
+    videoErrorNote.hidden = true;
+    giftActions.hidden = true;
+    videoUnmuteBtn.hidden = true;
+
+    const idx = pickRandomVideoIndex();
+    giftVideo.src = GIFT_VIDEOS[idx];
+    giftVideo.currentTime = 0;
+    giftVideo.load();
+    attemptAutoplay();
+  }
+
   videoUnmuteBtn.addEventListener("click", () => {
+    giftVideo.muted = false;
     videoUnmuteBtn.hidden = true;
     giftVideo.play().catch(() => {});
   });
 
-  giftVideo.addEventListener("play", () => {
-    videoUnmuteBtn.hidden = true;
+  giftVideo.addEventListener("volumechange", () => {
+    if (!giftVideo.muted) {
+      videoUnmuteBtn.hidden = true;
+    }
+  });
+
+  giftVideo.addEventListener("error", () => {
+    // If a clip fails to load/decode on a device, automatically try another random clip
+    if (videoRetryCount < 2 && !pageGift.hidden) {
+      videoRetryCount += 1;
+      videoErrorNote.hidden = false;
+      const idx = pickRandomVideoIndex();
+      giftVideo.src = GIFT_VIDEOS[idx];
+      giftVideo.load();
+      attemptAutoplay();
+    } else if (!pageGift.hidden) {
+      videoErrorNote.textContent = "ไม่สามารถเล่นคลิปได้ในเบราว์เซอร์นี้ กดไปต่อเพื่อดูต้นคริสต์มาสได้เลยครับ";
+      videoErrorNote.hidden = false;
+      giftActions.hidden = false;
+    }
+  });
+
+  giftVideo.addEventListener("canplay", () => {
+    videoErrorNote.hidden = true;
   });
 
   giftVideo.addEventListener("ended", () => {
@@ -468,7 +516,7 @@
   replayVideoBtn.addEventListener("click", () => {
     giftActions.hidden = true;
     giftVideo.currentTime = 0;
-    giftVideo.play().catch(() => {});
+    attemptAutoplay();
   });
 
   // =========================================================
@@ -716,7 +764,29 @@
   closeModalBtn.addEventListener("click", closeMyCardModal);
   cardModalBackdrop.addEventListener("click", closeMyCardModal);
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !cardModal.hidden) closeMyCardModal();
+    if (e.key === "Escape") {
+      if (!cardModal.hidden) closeMyCardModal();
+      if (!wheelModal.hidden) closeWheelModal();
+    }
+  });
+
+  function openWheelModal(sliceLabel, message, isFakeout) {
+    wheelModalTag.textContent = isFakeout ? "โอ๊ะ! เดี๋ยวก่อนนะ..." : "ผลการสุ่มวงล้อ";
+    wheelModalTitle.textContent = sliceLabel;
+    wheelModalMessage.textContent = message;
+    wheelModal.hidden = false;
+    wheelModalRetryBtn.focus();
+  }
+
+  function closeWheelModal() {
+    wheelModal.hidden = true;
+  }
+
+  wheelModalCloseBtn.addEventListener("click", closeWheelModal);
+  wheelModalBackdrop.addEventListener("click", closeWheelModal);
+  wheelModalRetryBtn.addEventListener("click", () => {
+    closeWheelModal();
+    spinWheel();
   });
 
   // =========================================================
@@ -782,67 +852,134 @@
     wCtx.restore();
   }
 
+  let spinCount = 0;
+
+  function triggerPointerTick() {
+    wheelPointer.classList.remove("is-tick");
+    void wheelPointer.offsetWidth;
+    wheelPointer.classList.add("is-tick");
+  }
+
+  function finishWheelSpin(landedSlice, fakeoutPrizeLabel) {
+    isSpinning = false;
+    spinWheelBtn.disabled = false;
+    wheelCenterBtn.disabled = false;
+    spinWheelBtn.textContent = "หมุนใหม่อีกครั้ง";
+
+    const fakeoutMessages = [
+      `เห้ยยย เมื่อกี้หยุดที่ ${fakeoutPrizeLabel} แล้วแท้ๆ แต่ลมคริสต์มาสพัดหมุนกลับเฉยเลย ฮาๆ`,
+      `เกือบได้ ${fakeoutPrizeLabel} ไปกินขนมแล้วเชียว... แต่อยู่ดีๆ วงล้อก็เปลี่ยนใจถอยกลับซะงั้น!`,
+      `ใจเต้นเลยใช่ไหม เมื่อกี้ชี้ที่ ${fakeoutPrizeLabel} แล้วนะ... เสียใจด้วย โดนแกงแล้วจ้า 😂`
+    ];
+
+    const message = fakeoutPrizeLabel
+      ? fakeoutMessages[Math.floor(Math.random() * fakeoutMessages.length)]
+      : FUNNY_MISS_MESSAGES[Math.floor(Math.random() * FUNNY_MISS_MESSAGES.length)];
+
+    wheelResultTitle.textContent = landedSlice.label;
+    wheelResultText.textContent = message;
+    wheelResult.hidden = false;
+
+    openWheelModal(landedSlice.label, message, Boolean(fakeoutPrizeLabel));
+  }
+
   function spinWheel() {
     if (isSpinning) return;
     isSpinning = true;
+    spinCount += 1;
     spinWheelBtn.disabled = true;
     wheelCenterBtn.disabled = true;
     wheelResult.hidden = true;
+    closeWheelModal();
 
-    // Pick ONLY from miss slices so it NEVER pays out!
+    // First spin & ~65% of spins do the cheeky fake-out (stops on a money prize, then creeps back to miss!)
+    const doFakeout = spinCount === 1 || Math.random() < 0.65;
+
     const missIndices = WHEEL_SLICES
       .map((s, idx) => (s.type === "miss" ? idx : -1))
       .filter((idx) => idx >= 0);
-    const targetIndex = missIndices[Math.floor(Math.random() * missIndices.length)];
 
-    // Add suspenseful offset near the edge of the miss slice sometimes (right next to 100฿!)
-    const randomEdgeBias = (Math.random() - 0.5) * 0.58; // stays comfortably inside the slice
-    const sliceCenterAngle = targetIndex * sliceAngle + sliceAngle / 2 + randomEdgeBias * sliceAngle;
+    const targetMissIndex = missIndices[Math.floor(Math.random() * missIndices.length)];
+    // Adjacent prize slice right before the target miss slice (index - 1)
+    const prizeIndex = (targetMissIndex - 1 + sliceCount) % sliceCount;
 
-    // Pointer is at 12 o'clock (-PI/2); wheel draws slice i starting at i*sliceAngle - PI/2
-    const targetMod = (Math.PI * 2 - (sliceCenterAngle % (Math.PI * 2))) % (Math.PI * 2);
+    const missBias = (Math.random() - 0.5) * 0.45;
+    const finalCenterAngle = targetMissIndex * sliceAngle + sliceAngle / 2 + missBias * sliceAngle;
+    const prizeCenterAngle = prizeIndex * sliceAngle + sliceAngle * 0.52;
+
+    const stopAngle = doFakeout ? prizeCenterAngle : finalCenterAngle;
+    const targetMod = (Math.PI * 2 - (stopAngle % (Math.PI * 2))) % (Math.PI * 2);
     const currentMod = ((currentRotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
     const deltaToTarget = (targetMod - currentMod + Math.PI * 2) % (Math.PI * 2);
 
     const extraSpins = (5 + Math.floor(Math.random() * 2)) * Math.PI * 2;
     const startRotation = currentRotation;
-    const totalDelta = extraSpins + deltaToTarget;
-    const duration = 4400;
+    const mainDelta = extraSpins + deltaToTarget;
+    const mainDuration = 4100;
     const startTime = performance.now();
 
     function easeOutQuart(t) {
       return 1 - Math.pow(1 - t, 4);
     }
 
-    function frame(now) {
-      const elapsed = now - startTime;
-      const t = Math.min(elapsed / duration, 1);
-      currentRotation = startRotation + totalDelta * easeOutQuart(t);
-      drawWheel();
+    function easeInOutBackSoft(t) {
+      const c1 = 1.4;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    }
 
-      // Pointer tick feedback as dividers pass top
+    function updateTick() {
       const normalized = ((Math.PI * 2 - (currentRotation % (Math.PI * 2))) % (Math.PI * 2));
       const passingSlice = Math.floor(normalized / sliceAngle);
       if (passingSlice !== lastTickSlice) {
         lastTickSlice = passingSlice;
-        wheelPointer.classList.remove("is-tick");
-        void wheelPointer.offsetWidth;
-        wheelPointer.classList.add("is-tick");
+        triggerPointerTick();
       }
+    }
+
+    function runFakeoutRollback() {
+      // Brief pause on the prize slice so the user thinks they won!
+      setTimeout(() => {
+        const rollbackStart = currentRotation;
+        const rollbackTargetMod = (Math.PI * 2 - (finalCenterAngle % (Math.PI * 2))) % (Math.PI * 2);
+        const curMod = ((rollbackStart % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        // Move backwards (clockwise / negative rotation) into the adjacent miss slice
+        let rollbackDelta = rollbackTargetMod - curMod;
+        if (rollbackDelta > 0) rollbackDelta -= Math.PI * 2;
+
+        const rollbackDuration = 820;
+        const rbStartTime = performance.now();
+
+        function rollbackFrame(now) {
+          const t = Math.min((now - rbStartTime) / rollbackDuration, 1);
+          currentRotation = rollbackStart + rollbackDelta * easeInOutBackSoft(t);
+          drawWheel();
+          updateTick();
+
+          if (t < 1) {
+            requestAnimationFrame(rollbackFrame);
+          } else {
+            finishWheelSpin(WHEEL_SLICES[targetMissIndex], WHEEL_SLICES[prizeIndex].label);
+          }
+        }
+
+        requestAnimationFrame(rollbackFrame);
+      }, 650);
+    }
+
+    function frame(now) {
+      const elapsed = now - startTime;
+      const t = Math.min(elapsed / mainDuration, 1);
+      currentRotation = startRotation + mainDelta * easeOutQuart(t);
+      drawWheel();
+      updateTick();
 
       if (t < 1) {
         requestAnimationFrame(frame);
+      } else if (doFakeout) {
+        runFakeoutRollback();
       } else {
-        isSpinning = false;
-        spinWheelBtn.disabled = false;
-        wheelCenterBtn.disabled = false;
-        spinWheelBtn.textContent = "หมุนใหม่อีกครั้ง";
-
-        const landedSlice = WHEEL_SLICES[targetIndex];
-        wheelResultTitle.textContent = landedSlice.label;
-        wheelResultText.textContent =
-          FUNNY_MISS_MESSAGES[Math.floor(Math.random() * FUNNY_MISS_MESSAGES.length)];
-        wheelResult.hidden = false;
+        finishWheelSpin(WHEEL_SLICES[targetMissIndex], null);
       }
     }
 

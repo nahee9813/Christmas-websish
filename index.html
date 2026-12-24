@@ -153,16 +153,22 @@
           <video
             id="gift-video"
             class="gift-video"
+            autoplay
             playsinline
+            webkit-playsinline
             controls
-            preload="metadata"
+            preload="auto"
           ></video>
-          <button type="button" id="video-unmute-btn" class="video-overlay-play" hidden>
+          <button type="button" id="video-unmute-btn" class="video-sound-pill" hidden>
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M8 5v14l11-7-11-7z" fill="currentColor" />
+              <path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor" />
+              <path d="M16.5 8.5a5 5 0 010 7M19.5 5.5a9 9 0 010 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
             </svg>
-            <span>กดเพื่อเปิดเสียงและรับชม</span>
+            <span>แตะเพื่อเปิดเสียง</span>
           </button>
+          <p id="video-error-note" class="video-error-note" hidden>
+            กำลังลองสลับคลิปสำรองให้อัตโนมัติ...
+          </p>
         </div>
 
         <!-- Actions revealed clearly when clip finishes (with subtle early skip) -->
@@ -373,6 +379,26 @@
     <footer class="site-footer">
       <p>สุขสันต์วันคริสต์มาสและสวัสดีปีใหม่ ขอให้ทุกคำอวยพรส่องแสงในคืนนี้</p>
     </footer>
+  </div>
+
+  <!-- Lucky Wheel Result Pop-up Modal -->
+  <div id="wheel-modal" class="card-modal" hidden role="dialog" aria-modal="true" aria-labelledby="wheel-modal-title">
+    <div class="card-modal-backdrop" id="wheel-modal-backdrop"></div>
+    <div class="card-modal-dialog">
+      <div class="wheel-popup" id="wheel-popup">
+        <p id="wheel-modal-tag" class="wheel-popup-tag">ผลการสุ่มวงล้อ</p>
+        <h3 id="wheel-modal-title" class="wheel-popup-title">ไม่ได้รางวัล</h3>
+        <p id="wheel-modal-message" class="wheel-popup-message"></p>
+        <div class="wheel-popup-actions">
+          <button type="button" id="wheel-modal-retry-btn" class="submit-btn wheel-popup-btn">
+            หมุนใหม่อีกครั้ง
+          </button>
+          <button type="button" id="wheel-modal-close-btn" class="secondary-btn">
+            ปิดหน้าต่าง
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Zoom-in Modal for User's Own Wish Card -->

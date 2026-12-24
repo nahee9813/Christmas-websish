@@ -543,32 +543,57 @@ html[data-mode="newyear"] .submit-btn {
   display: block;
 }
 
-.video-overlay-play {
+.video-sound-pill {
   position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  border: 0;
-  background: rgba(16, 14, 12, 0.62);
-  color: var(--text-primary);
+  gap: 6px;
+  border: 1px solid rgba(229, 184, 105, 0.55);
+  border-radius: 999px;
+  padding: 7px 13px;
+  background: rgba(16, 14, 12, 0.78);
+  color: #f4d187;
   font-family: var(--font-sans);
-  font-size: 0.96rem;
+  font-size: 0.82rem;
   font-weight: 500;
   cursor: pointer;
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  transition: transform 0.2s var(--ease-smooth), background-color 0.2s var(--ease-smooth);
 }
 
-.video-overlay-play svg {
-  width: 52px;
-  height: 52px;
-  padding: 12px;
-  border-radius: 50%;
-  background: var(--accent-primary);
-  color: #fff8f2;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+.video-sound-pill:hover {
+  transform: scale(1.04);
+  background: rgba(28, 24, 20, 0.92);
+}
+
+.video-sound-pill[hidden] {
+  display: none;
+}
+
+.video-sound-pill svg {
+  width: 16px;
+  height: 16px;
+}
+
+.video-error-note {
+  position: absolute;
+  inset: auto 12px 12px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(16, 14, 12, 0.82);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.video-error-note[hidden] {
+  display: none;
 }
 
 .gift-actions {
@@ -1043,6 +1068,59 @@ html[data-mode="newyear"] .zoom-card-ribbon {
   border-color: rgba(36, 29, 23, 0.45);
 }
 
+/* =========================================================
+   LUCKY WHEEL RESULT POP-UP MODAL
+   ========================================================= */
+.wheel-popup {
+  position: relative;
+  border-radius: 22px;
+  padding: 28px 26px 24px;
+  text-align: center;
+  background: linear-gradient(180deg, #25201c 0%, #191512 100%);
+  border: 1px solid rgba(229, 184, 105, 0.42);
+  box-shadow:
+    0 32px 90px rgba(0, 0, 0, 0.7),
+    0 0 55px rgba(229, 184, 105, 0.16);
+  animation: popupBounceIn 0.44s var(--ease-smooth) both;
+}
+
+.wheel-popup-tag {
+  margin: 0 0 8px;
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--accent-gold);
+  background: rgba(229, 184, 105, 0.12);
+  border: 1px solid rgba(229, 184, 105, 0.3);
+}
+
+.wheel-popup-title {
+  margin: 6px 0 10px;
+  font-family: var(--font-serif);
+  font-size: clamp(1.6rem, 4vw, 2rem);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.wheel-popup-message {
+  margin: 0 0 22px;
+  font-size: 0.96rem;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+
+.wheel-popup-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wheel-popup-btn {
+  width: 100%;
+}
+
 /* Footer */
 .site-footer {
   text-align: center;
@@ -1077,6 +1155,12 @@ html[data-mode="newyear"] .zoom-card-ribbon {
   0% { opacity: 0; transform: scale(0.28) rotate(-6deg); }
   65% { opacity: 1; transform: scale(1.04) rotate(0.6deg); }
   100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+@keyframes popupBounceIn {
+  0% { opacity: 0; transform: scale(0.76) translateY(14px); }
+  68% { opacity: 1; transform: scale(1.03) translateY(-2px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 
 @keyframes twinkle {
