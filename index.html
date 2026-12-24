@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="th" data-mode="christmas">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ราตรีแห่งคำอวยพร — คริสต์มาส &amp; ปีใหม่</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600&family=Noto+Serif+Thai:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;1,500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Supabase JS Client v2 (gracefully falls back to localStorage if unconfigured) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+</head>
+<body>
+  <!-- Ambient warm night glow & falling snow dots -->
+  <div class="sky-glow" aria-hidden="true"></div>
+  <canvas id="snow-canvas" aria-hidden="true"></canvas>
+
+  <div class="page-shell">
+    <!-- Persistent Minimal Header -->
+    <header class="site-header">
+      <button type="button" class="brand" id="brand-home-btn" aria-label="กลับไปหน้าเขียนคำอวยพร">
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M12 2.5L14.2 8.4L20.3 9.2L15.8 13.3L17 19.3L12 16.3L7 19.3L8.2 13.3L3.7 9.2L9.8 8.4L12 2.5Z"
+            fill="currentColor"
+          />
+        </svg>
+        <span class="brand-name">ราตรีแห่งคำอวยพร</span>
+      </button>
+
+      <!-- Step Dots -->
+      <nav class="step-indicator" aria-label="ขั้นตอนการร่วมกิจกรรม">
+        <button type="button" class="step-dot is-active" data-step="wish" aria-label="หน้า 1 เขียนคำอวยพร" title="เขียนคำอวยพร"></button>
+        <span class="step-line" aria-hidden="true"></span>
+        <span class="step-dot is-passive" data-step="gift" aria-label="หน้า 2 รับของขวัญ" title="ของขวัญ"></span>
+        <span class="step-line" aria-hidden="true"></span>
+        <button type="button" class="step-dot" data-step="tree" aria-label="หน้า 3 ต้นคริสต์มาสและวงล้อ" title="ต้นคริสต์มาส"></button>
+      </nav>
+
+      <!-- Mode Switcher: Christmas / New Year -->
+      <div class="mode-switch" role="tablist" aria-label="เลือกโอกาสในการอวยพร">
+        <span class="mode-thumb" aria-hidden="true"></span>
+        <button
+          id="tab-christmas"
+          class="mode-btn is-active"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          data-target="christmas"
+        >
+          อวยพรคริสต์มาส
+        </button>
+        <button
+          id="tab-newyear"
+          class="mode-btn"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-target="newyear"
+        >
+          อวยพรปีใหม่
+        </button>
+      </div>
+    </header>
+
+    <!-- =====================================================
+         PAGE 1: WISH COMPOSER
+         ===================================================== -->
+    <main id="page-wish" class="page-view is-active" aria-labelledby="hero-title">
+      <section class="wish-center-stage">
+        <div class="hero-copy">
+          <p id="hero-date" class="hero-date">25 December</p>
+          <h1 id="hero-title" class="hero-title">ฝากคำอวยพร<br />ใต้แสงดาวคืนคริสต์มาส</h1>
+          <p id="hero-subtitle" class="hero-subtitle">
+            เขียนความปรารถนาดีทิ้งไว้ในคืนนี้ ไม่มีใครเห็นว่าใครอวยพรอะไรไป เฉพาะคุณเท่านั้นที่จะเปิดดูการ์ดของตัวเองบนต้นไม้ได้
+          </p>
+        </div>
+
+        <div class="wish-panel">
+          <form id="wish-form" class="wish-form" novalidate>
+            <div class="field-group">
+              <label for="sender-name" class="field-label">
+                ชื่อของคุณ <span class="optional-hint">(ไม่ใส่ก็ได้)</span>
+              </label>
+              <input
+                id="sender-name"
+                name="senderName"
+                type="text"
+                maxlength="40"
+                autocomplete="name"
+                placeholder="เว้นว่างไว้หากต้องการไม่เปิดเผยตัวตน"
+                class="field-input"
+              />
+            </div>
+
+            <div class="field-group">
+              <div class="label-row">
+                <label for="wish-message" class="field-label">คำอวยพรของคุณ</label>
+                <span id="char-count" class="char-count" aria-live="polite">0 / 280</span>
+              </div>
+              <textarea
+                id="wish-message"
+                name="wishMessage"
+                rows="4"
+                maxlength="280"
+                required
+                placeholder="ขอให้คืนคริสต์มาสนี้อบอุ่นและใจดีกับทุกคน..."
+                class="field-textarea"
+              ></textarea>
+              <p id="form-error" class="form-error" role="alert" hidden>
+                กรุณาพิมพ์คำอวยพรก่อนส่งนะครับ
+              </p>
+            </div>
+
+            <button id="submit-btn" type="submit" class="submit-btn">
+              <span class="submit-label">ส่งคำอวยพรคริสต์มาส</span>
+            </button>
+
+            <p id="cooldown-notice" class="cooldown-notice" hidden aria-live="polite">
+              เพื่อป้องกันสแปม สามารถส่งคำอวยพรใหม่ได้ในอีก <strong id="cooldown-seconds">30</strong> วินาที
+            </p>
+          </form>
+        </div>
+
+        <button type="button" id="peek-tree-btn" class="text-link-btn">
+          ไปดูต้นคริสต์มาสและวงล้อหรรษา
+        </button>
+      </section>
+    </main>
+
+    <!-- =====================================================
+         PAGE 2: RANDOM GIFT VIDEO
+         ===================================================== -->
+    <section id="page-gift" class="page-view" aria-labelledby="gift-title" hidden>
+      <div class="gift-stage">
+        <div class="gift-header">
+          <div class="success-pill">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M5 12.5L9.8 17.2L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>อวยพรสำเร็จแล้ว</span>
+          </div>
+          <h2 id="gift-title" class="gift-title">ของขวัญเล็ก ๆ จากเราในคืนนี้</h2>
+          <p class="gift-subtitle">รับชมคลิปสุ่มสุดพิเศษนี้จนจบ แล้วไปดูการ์ดของคุณบนต้นคริสต์มาสกัน</p>
+        </div>
+
+        <div class="video-frame-wrap">
+          <video
+            id="gift-video"
+            class="gift-video"
+            playsinline
+            controls
+            preload="metadata"
+          ></video>
+          <button type="button" id="video-unmute-btn" class="video-overlay-play" hidden>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M8 5v14l11-7-11-7z" fill="currentColor" />
+            </svg>
+            <span>กดเพื่อเปิดเสียงและรับชม</span>
+          </button>
+        </div>
+
+        <!-- Actions revealed clearly when clip finishes (with subtle early skip) -->
+        <div id="gift-actions" class="gift-actions" hidden>
+          <button type="button" id="replay-video-btn" class="secondary-btn">
+            ดูซ้ำ
+          </button>
+          <button type="button" id="continue-tree-btn" class="submit-btn gift-continue-btn">
+            ไปต่อ
+          </button>
+        </div>
+
+        <button type="button" id="skip-video-btn" class="text-link-btn gift-skip-link">
+          ข้ามไปดูต้นคริสต์มาส
+        </button>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         PAGE 3: CHRISTMAS TREE + OWN CARD ZOOM + LUCKY WHEEL
+         ===================================================== -->
+    <section id="page-tree" class="page-view" aria-label="ต้นคริสต์มาสและวงล้อหรรษา" hidden>
+      <!-- Section A: Christmas Tree -->
+      <div class="tree-section">
+        <div class="tree-heading">
+          <h2 class="section-title">ต้นคริสต์มาสแห่งคำอวยพร</h2>
+          <p class="section-subtitle">
+            การ์ดที่เปล่งแสงทองคือการ์ดของคุณ กดเข้าไปดูเพื่อซูมอ่านคำอวยพรที่ฝากไว้ได้
+          </p>
+        </div>
+
+        <div class="tree-stage">
+          <div class="tree-aura" aria-hidden="true"></div>
+
+          <svg
+            id="christmas-tree"
+            class="christmas-tree"
+            viewBox="0 0 460 540"
+            role="img"
+            aria-label="ต้นคริสต์มาสยามค่ำคืนที่มีใบอวยพรห้อยอยู่"
+          >
+            <defs>
+              <linearGradient id="pineTop" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#2D5A43" />
+                <stop offset="100%" stop-color="#193326" />
+              </linearGradient>
+              <linearGradient id="pineMid" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#254C39" />
+                <stop offset="100%" stop-color="#152B20" />
+              </linearGradient>
+              <linearGradient id="pineLow" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#1F4131" />
+                <stop offset="100%" stop-color="#11231A" />
+              </linearGradient>
+              <linearGradient id="trunkGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#2A1D15" />
+                <stop offset="50%" stop-color="#4A3325" />
+                <stop offset="100%" stop-color="#241812" />
+              </linearGradient>
+              <radialGradient id="starGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#FFE6A8" stop-opacity="0.95" />
+                <stop offset="45%" stop-color="#E5B869" stop-opacity="0.45" />
+                <stop offset="100%" stop-color="#E5B869" stop-opacity="0" />
+              </radialGradient>
+              <radialGradient id="myCardHalo" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#F7D98C" stop-opacity="0.72" />
+                <stop offset="60%" stop-color="#E5B869" stop-opacity="0.22" />
+                <stop offset="100%" stop-color="#E5B869" stop-opacity="0" />
+              </radialGradient>
+              <radialGradient id="groundSnow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#2B2723" stop-opacity="0.9" />
+                <stop offset="70%" stop-color="#1C1916" stop-opacity="0.5" />
+                <stop offset="100%" stop-color="#141210" stop-opacity="0" />
+              </radialGradient>
+              <filter id="softGlow" x="-60%" y="-60%" width="220%" height="220%">
+                <feGaussianBlur stdDeviation="4" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            <!-- Ground snow -->
+            <ellipse cx="230" cy="494" rx="175" ry="26" fill="url(#groundSnow)" />
+            <ellipse cx="230" cy="488" rx="95" ry="12" fill="rgba(242, 237, 228, 0.08)" />
+
+            <!-- Trunk -->
+            <rect x="206" y="428" width="48" height="62" rx="6" fill="url(#trunkGrad)" />
+            <rect x="216" y="428" width="10" height="58" rx="4" fill="rgba(255, 225, 180, 0.05)" />
+
+            <!-- Back depth -->
+            <path d="M230 220 C168 308 112 374 66 436 C125 452 335 452 394 436 C348 374 292 308 230 220 Z" fill="#102018" />
+
+            <!-- Pine Tiers -->
+            <path d="M230 232 C192 292 132 360 72 426 Q116 446 154 436 Q192 454 230 444 Q268 454 306 436 Q344 446 388 426 C328 360 268 292 230 232 Z" fill="url(#pineLow)" />
+            <path d="M230 164 C194 218 144 282 94 342 Q132 360 166 350 Q198 366 230 358 Q262 366 294 350 Q328 360 366 342 C316 282 266 218 230 164 Z" fill="url(#pineMid)" />
+            <path d="M230 106 C198 152 162 206 122 262 Q154 276 184 268 Q208 282 230 274 Q252 282 276 268 Q306 276 338 262 C298 206 262 152 230 106 Z" fill="url(#pineTop)" />
+            <path d="M230 62 C206 102 180 142 152 188 Q178 200 202 192 Q218 202 230 198 Q242 202 258 192 Q282 200 308 188 C280 142 254 102 230 62 Z" fill="#316148" />
+
+            <!-- Soft Snow Dusting -->
+            <path d="M154 187 Q178 199 202 191 Q218 201 230 197 Q242 201 258 191 Q282 199 306 187" stroke="rgba(242, 237, 228, 0.22)" stroke-width="2.2" fill="none" stroke-linecap="round" />
+            <path d="M124 261 Q154 275 184 267 Q208 281 230 273 Q252 281 276 267 Q306 275 336 261" stroke="rgba(242, 237, 228, 0.18)" stroke-width="2.2" fill="none" stroke-linecap="round" />
+            <path d="M96 341 Q132 359 166 349 Q198 365 230 357 Q262 365 294 349 Q328 359 364 341" stroke="rgba(242, 237, 228, 0.15)" stroke-width="2.4" fill="none" stroke-linecap="round" />
+            <path d="M75 425 Q116 445 154 435 Q192 453 230 443 Q268 453 306 435 Q344 445 385 425" stroke="rgba(242, 237, 228, 0.14)" stroke-width="2.6" fill="none" stroke-linecap="round" />
+
+            <!-- Garlands -->
+            <path d="M174 156 Q230 184 286 156" stroke="rgba(229, 184, 105, 0.34)" stroke-width="1.2" fill="none" />
+            <path d="M142 232 Q230 272 318 232" stroke="rgba(229, 184, 105, 0.3)" stroke-width="1.2" fill="none" />
+            <path d="M110 314 Q230 364 350 314" stroke="rgba(229, 184, 105, 0.28)" stroke-width="1.2" fill="none" />
+            <path d="M84 398 Q230 452 376 398" stroke="rgba(229, 184, 105, 0.25)" stroke-width="1.2" fill="none" />
+
+            <!-- Dynamic Layers -->
+            <g id="fairy-lights-layer" aria-hidden="true"></g>
+            <g id="wish-tags-layer" class="wish-tags-layer"></g>
+            <g id="my-wish-tag-layer" class="my-wish-tag-layer"></g>
+
+            <!-- Top Star -->
+            <g class="tree-star-group">
+              <circle cx="230" cy="54" r="40" fill="url(#starGlow)" class="star-halo" />
+              <path
+                d="M230 30 L236.2 46.2 L253.5 47.4 L240.1 58.3 L244.3 75 L230 65.8 L215.7 75 L219.9 58.3 L206.5 47.4 L223.8 46.2 Z"
+                fill="#F4D187"
+                filter="url(#softGlow)"
+                class="star-shape"
+              />
+            </g>
+          </svg>
+        </div>
+
+        <!-- Counter + Action row -->
+        <div class="counter-box" aria-live="polite">
+          <div class="counter-main">
+            <span class="counter-prefix">มีผู้ร่วมขอพรไปแล้ว</span>
+            <strong id="total-count" class="counter-number">0</strong>
+            <span class="counter-suffix">คน</span>
+          </div>
+          <div class="counter-breakdown">
+            <span class="breakdown-item">
+              <i class="dot dot-christmas" aria-hidden="true"></i>
+              คริสต์มาส <span id="christmas-count">0</span>
+            </span>
+            <span class="breakdown-item">
+              <i class="dot dot-newyear" aria-hidden="true"></i>
+              ปีใหม่ <span id="newyear-count">0</span>
+            </span>
+          </div>
+          <p id="db-status-note" class="privacy-note">
+            คำอวยพรของคนอื่นถูกเก็บเป็นความลับ เปิดดูได้เฉพาะการ์ดของคุณเอง
+          </p>
+        </div>
+
+        <div class="tree-actions">
+          <button type="button" id="open-my-card-btn" class="secondary-btn" hidden>
+            เปิดดูการ์ดของคุณ
+          </button>
+          <button type="button" id="back-to-wish-btn" class="secondary-btn">
+            เขียนคำอวยพรอีกครั้ง
+          </button>
+        </div>
+
+        <!-- Gentle scroll cue down to Lucky Wheel -->
+        <a href="#wheel-section" class="scroll-cue">
+          <span>เลื่อนลงเพื่อหมุนวงล้อหรรษา</span>
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </a>
+      </div>
+
+      <!-- Section B: Lucky Wheel (always lands on No Prize!) -->
+      <div id="wheel-section" class="wheel-section">
+        <div class="wheel-heading">
+          <p class="hero-date">Lucky Wheel</p>
+          <h2 class="section-title">วงล้อหรรษาคืนคริสต์มาส</h2>
+          <p class="section-subtitle">
+            ลองเสี่ยงดวงรับอั่งเปา 10 - 100 บาทกันดูสักครั้ง กดหมุนเลย!
+          </p>
+        </div>
+
+        <div class="wheel-stage">
+          <div class="wheel-pointer" id="wheel-pointer" aria-hidden="true">
+            <svg viewBox="0 0 36 44" fill="none">
+              <path d="M18 42L4 12C2 7 6 2 11 2H25C30 2 34 7 32 12L18 42Z" fill="#E5B869" stroke="#181411" stroke-width="2" />
+              <circle cx="18" cy="14" r="4" fill="#181411" />
+            </svg>
+          </div>
+
+          <div class="wheel-rim">
+            <canvas id="wheel-canvas" width="380" height="380" aria-label="วงล้อหรรษาชิงรางวัล 10 ถึง 100 บาท"></canvas>
+            <button type="button" id="wheel-center-btn" class="wheel-hub" aria-label="กดหมุนวงล้อ">
+              หมุน
+            </button>
+          </div>
+        </div>
+
+        <button type="button" id="spin-wheel-btn" class="submit-btn wheel-spin-btn">
+          หมุนวงล้อเลย!
+        </button>
+
+        <div id="wheel-result" class="wheel-result" hidden role="status" aria-live="polite">
+          <h3 id="wheel-result-title" class="wheel-result-title">ไม่ได้รางวัล</h3>
+          <p id="wheel-result-text" class="wheel-result-text"></p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p>สุขสันต์วันคริสต์มาสและสวัสดีปีใหม่ ขอให้ทุกคำอวยพรส่องแสงในคืนนี้</p>
+    </footer>
+  </div>
+
+  <!-- Zoom-in Modal for User's Own Wish Card -->
+  <div id="card-modal" class="card-modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-occasion">
+    <div class="card-modal-backdrop" id="card-modal-backdrop"></div>
+    <div class="card-modal-dialog">
+      <div class="zoom-card" id="zoom-card">
+        <div class="zoom-card-ribbon">
+          <span id="modal-occasion" class="zoom-occasion">คริสต์มาส</span>
+        </div>
+        <div class="zoom-card-body">
+          <p class="zoom-card-label">คำอวยพรของคุณ</p>
+          <p id="modal-message" class="zoom-card-message"></p>
+          <p id="modal-sender" class="zoom-card-sender"></p>
+        </div>
+        <button type="button" id="close-modal-btn" class="secondary-btn zoom-close-btn">
+          ปิดการ์ด
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
